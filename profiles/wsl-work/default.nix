@@ -7,7 +7,7 @@
 let
   # Forces node 24 to be installed by the node.nix
   # This is also required for yarn to use the same version of nodejs
-  nodejs = pkgs.nodejs_24;
+  nodejs = unstablePkgs.nodejs_24;
 in
 {
   nixpkgs.overlays = [ (_self: _super: { inherit nodejs; }) ];
@@ -15,8 +15,8 @@ in
   settings.includePrivate = true;
 
   home.packages = [
-    nodejs
     localPkgs.BrowserStackLocal
+    pkgs.fnm
   ]
   ++ (with unstablePkgs; [
     (yarn.override { inherit nodejs; }) # Yarn with specific node version, instead of latest
@@ -35,5 +35,6 @@ in
     "yarn"
   ];
 
+  programs.nushell.extraConfig = builtins.readFile ./config.nu;
   programs.nushell.extraEnv = builtins.readFile ./env.nu;
 }

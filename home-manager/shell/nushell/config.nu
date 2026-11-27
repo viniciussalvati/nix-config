@@ -13,6 +13,27 @@ def --env mkcd [
   path: directory # The path to create and change to
 ]: nothing -> nothing { mkdir $path; cd $path }
 
+# Strips double quotes from around a string
+def strip-quotes [value]: [] {
+  if ($value | str starts-with '"') and ($value | str ends-with '"') {
+      parse '"{value}"' | get value.0
+  } else { $value }
+}
+
+def parse-env-value [value] {
+  $value
+    | split row ':'
+    | each { strip-quotes $in }
+    | each {
+        if $in == '$PATH' {
+          $env.PATH
+        } else {
+          $in
+        }
+     }
+    | flatten
+}
+
 # Imports environment variables
 #
 # The string should be lines in the format, quotes in value are optional
@@ -24,14 +45,17 @@ def --env import-env []: [
   list<string> -> nothing
 ] {
   let lines: list<string> = if ($in | describe) == "string" { $in | lines } else { $in }
-  $lines |
-    parse 'export {key}={value}' |
-    update value {
-      if ($in | str starts-with '"') and ($in | str ends-with '"') {
-        parse '"{value}"' | get value.0
-      } else { $in }
-    } |
-    transpose -r -d | load-env $in
+  $lines
+    | parse 'export {key}={value}'
+    | update value { strip-quotes $in }
+    | update value {|row|
+      if $row.key == 'PATH' {
+        $row.value | parse-env-value $in
+      } else {
+        $row.value
+      }
+    }
+    | transpose -r -d | load-env $in
 }
 
 def "list alias" [...search: string, --name (-n): string, --expansion (-e): string] {
